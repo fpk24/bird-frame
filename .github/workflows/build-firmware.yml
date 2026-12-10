@@ -21,7 +21,7 @@ concurrency:
 env:
   ESP32_CORE: "3.3.13"          # 4.x breaks Seeed_GFX2 for now
   SEEED_GFX2_REF: "6df0c55"     # library version the code was checked against
-  BOARD_OPTIONS: "PSRAM=opi,CDCOnBoot=cdc"
+  BOARD_OPTIONS: "PSRAM=opi"     # everything else as the Arduino IDE defaults
 
 jobs:
   build:
@@ -51,6 +51,17 @@ jobs:
           echo "FQBN=$FQBN" >> "$GITHUB_ENV"
           echo "Board: $FQBN"
           arduino-cli board details -b "$FQBN" | grep -E "^Option:|^ +.*(✔|PSRAM|CDC|Partition|default)" | head -n 80 || true
+
+      - name: Check rollback support and partitions
+        run: |
+          CORE=$(ls -d ~/.arduino15/packages/esp32/hardware/esp32/*/ | head -n1)
+          LIBS=$(ls -d ~/.arduino15/packages/esp32/tools/esp32*-libs/*/ 2>/dev/null | head -n1)
+          echo "Core: $CORE  Libs: $LIBS"
+          grep -rhE "^CONFIG_(BOOTLOADER_)?APP_ROLLBACK_ENABLE" "$LIBS" "$CORE" 2>/dev/null | sort -u || true
+          grep -rh "APP_ROLLBACK_ENABLE" --include=sdkconfig.h "$LIBS"esp32s3 2>/dev/null | sort -u | head -n3 || true
+          SCHEME=$(grep -E "^XIAO_ESP32S3_Plus.build.partitions=|^XIAO_ESP32S3_Plus.menu.PartitionScheme.fatflash.build.partitions=" "$CORE/boards.txt" | tail -n1 | cut -d= -f2)
+          echo "Default partitions: $SCHEME"
+          cat "$CORE/tools/partitions/$SCHEME.csv" || true
 
       - name: Compile
         run: |
