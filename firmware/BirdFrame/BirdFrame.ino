@@ -4,7 +4,8 @@
  * Hardware: Seeed XIAO ePaper Display Board EE05 (XIAO ESP32-S3 Plus)
  *           + Seeed 7.5" monochrome ePaper 800x480 (UC8179).
  * Libraries: Seeed_GFX2 (github.com/Seeed-Studio/Seeed_GFX2), WiFiManager (tzapu).
- * Arduino:  Board "XIAO_ESP32S3_PLUS", Tools > PSRAM > "OPI PSRAM".
+ * Arduino:  esp32 boards 3.3.x (not 4.x yet), board "XIAO_ESP32S3_PLUS",
+ *           Tools > PSRAM > "OPI PSRAM", Tools > USB CDC On Boot > "Enabled".
  *
  * Every CHECK_EVERY_MINUTES it wakes, joins Wi-Fi, reads frame.txt and, only if
  * its first line has changed, downloads frame.bin (192,000 bytes, 2 pixels per
@@ -15,12 +16,21 @@
  * failed checks) the frame shows setup instructions and opens its own network, SETUP_NETWORK_NAME.
  * Join it from a phone and pick the Wi-Fi to use. Hold the button nearest the
  * USB socket (KEY1) while plugging in to forget the saved Wi-Fi and set up again.
+ *
+ * Updates: every FIRMWARE_CHECK_EVERY_HOURS (and when plugged in) it reads
+ * firmware.txt from FIRMWARE_BASE_URL. If GitHub has built a newer version it
+ * downloads it into the spare half of the flash, checks it and restarts into it.
+ * The new version runs "on trial": it must reach GitHub and read the picture
+ * before it is kept. If it crashes or can't get online, the board goes back to
+ * the previous version by itself and won't try that build again.
  */
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <Preferences.h>
 #include <WiFiManager.h>
+#include <Update.h>
+#include <esp_ota_ops.h>
 #include <esp_sleep.h>
 
 #include <Seeed_GFX.h>
@@ -30,17 +40,25 @@
 #include "panel/Panel_EPaper.h"
 
 #include "config.h"
+#include "build_info.h"
 
 static const int KEY1_PIN = 2;                 // EE05 button, active LOW
 static const size_t FRAME_BYTES = 800 * 480 / 2;
 static const int SETUP_WAIT_SECONDS = 600;     // how long the setup network stays open
 static const int FAILS_BEFORE_SETUP = 8;       // ~2 hours of failed checks
+static const int WAKES_PER_FIRMWARE_CHECK = FIRMWARE_CHECK_EVERY_HOURS * 60 / CHECK_EVERY_MINUTES;
 
 RTC_DATA_ATTR int failedChecks = 0;            // survives deep sleep
+RTC_DATA_ATTR int wakesSinceFirmwareCheck = 0;
 
 Seeed_GFX display;
 bool displayReady = false;
 Preferences prefs;
+bool onTrial = false;                          // running a freshly installed update
+
+// Tell the Arduino core not to accept a new update automatically at start-up;
+// this sketch decides once it has proved it can get online (see keepThisVersion).
+extern "C" bool verifyRollbackLater() { return true; }
 
 // ------------------------------------------------------------------ display
 
@@ -104,6 +122,13 @@ bool connectWiFi(bool forceSetup) {
   wm.setConfigPortalTimeout(SETUP_WAIT_SECONDS);
   wm.setConnectTimeout(30);
   wm.setTitle("Bird frame");
+  if (onTrial) {
+    // A new version on trial never opens setup: if it can't use the Wi-Fi the
+    // old version could, it is the new version that's wrong.
+    WiFi.begin();
+    for (int i = 0; i < 90 && WiFi.status() != WL_CONNECTED; i++) delay(500);
+    return WiFi.status() == WL_CONNECTED;
+  }
   if (forceSetup) {
     wm.resetSettings();
     return wm.startConfigPortal(SETUP_NETWORK_NAME);
@@ -124,10 +149,9 @@ bool connectWiFi(bool forceSetup) {
 
 // ------------------------------------------------------------------ download
 
-bool httpGet(const String& url, uint8_t* buf, size_t cap, size_t& got) {
-  WiFiClientSecure client;
+// Starts a GET; on success the caller reads http.getStreamPtr() and calls http.end().
+bool httpOpen(HTTPClient& http, WiFiClientSecure& client, const String& url) {
   client.setInsecure();  // the picture isn't secret; skips certificate upkeep on a device abroad
-  HTTPClient http;
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   http.setTimeout(20000);
   if (!http.begin(client, url)) return false;
@@ -139,8 +163,15 @@ bool httpGet(const String& url, uint8_t* buf, size_t cap, size_t& got) {
     http.end();
     return false;
   }
-  auto* stream = http.getStreamPtr();
+  return true;
+}
+
+bool httpGet(const String& url, uint8_t* buf, size_t cap, size_t& got) {
+  WiFiClientSecure client;
+  HTTPClient http;
   got = 0;
+  if (!httpOpen(http, client, url)) return false;
+  auto* stream = http.getStreamPtr();
   unsigned long last = millis();
   while (got < cap && (http.connected() || stream->available()) && millis() - last < 20000) {
     size_t n = stream->available();
@@ -155,6 +186,91 @@ bool httpGet(const String& url, uint8_t* buf, size_t cap, size_t& got) {
   return true;
 }
 
+// ------------------------------------------------------------------ updates
+
+bool runningOnTrial() {
+  esp_ota_img_states_t state;
+  return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+         state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+// Notes what happened to the last update attempt, so a build that failed its
+// trial is never downloaded again.
+void reviewLastUpdate() {
+  uint32_t trying = prefs.getULong("trying", 0);
+  if (!trying) return;
+  if (trying != FIRMWARE_BUILD) {
+    Serial.printf("Update to build %lu didn't work; back on build %lu\n",
+                  (unsigned long)trying, (unsigned long)FIRMWARE_BUILD);
+    prefs.putULong("bad", trying);
+    prefs.remove("trying");
+  } else if (!onTrial) {
+    prefs.remove("trying");  // installed fine (or rollback isn't available)
+  }
+}
+
+// Called once the new version has reached GitHub and read the picture.
+void keepThisVersion() {
+  if (!onTrial) return;
+  esp_ota_mark_app_valid_cancel_rollback();
+  prefs.remove("trying");
+  onTrial = false;
+  Serial.printf("Build %lu works - keeping it\n", (unsigned long)FIRMWARE_BUILD);
+}
+
+// The new version can't do its job: go back to the previous one now.
+void rejectThisVersion(const char* why) {
+  Serial.printf("Build %lu failed its trial (%s) - going back\n", (unsigned long)FIRMWARE_BUILD, why);
+  Serial.flush();
+  esp_ota_mark_app_invalid_rollback_and_reboot();  // restarts; returns only if there's nothing to go back to
+}
+
+void checkForUpdate() {
+  if (!AUTO_UPDATE) return;
+  char info[160];
+  size_t got = 0;
+  if (!httpGet(String(FIRMWARE_BASE_URL) + "firmware.txt", (uint8_t*)info, sizeof(info) - 1, got) || got < 10) return;
+  info[got] = 0;
+  unsigned long build = 0, size = 0;
+  char md5[33] = {0};
+  if (sscanf(info, "%lu %lu %32s", &build, &size, md5) != 3 || strlen(md5) != 32) {
+    Serial.println("firmware.txt not understood");
+    return;
+  }
+  if (build <= FIRMWARE_BUILD) {
+    Serial.printf("Firmware up to date (build %lu)\n", (unsigned long)FIRMWARE_BUILD);
+    return;
+  }
+  if (build == prefs.getULong("bad", 0)) {
+    Serial.printf("Skipping build %lu, it failed before\n", build);
+    return;
+  }
+
+  Serial.printf("Installing update: build %lu -> %lu (%lu bytes)\n", (unsigned long)FIRMWARE_BUILD, build, size);
+  WiFiClientSecure client;
+  HTTPClient http;
+  if (!httpOpen(http, client, String(FIRMWARE_BASE_URL) + "firmware.bin")) return;
+  if (!Update.begin(size)) {
+    Serial.printf("Update can't start: %s\n", Update.errorString());
+    http.end();
+    return;
+  }
+  Update.setMD5(md5);
+  size_t written = Update.writeStream(*http.getStreamPtr());
+  http.end();
+  if (written != size || !Update.end()) {  // end() also checks the MD5
+    Serial.printf("Update failed after %u bytes: %s\n", (unsigned)written, Update.errorString());
+    Update.abort();
+    return;
+  }
+  prefs.putULong("trying", build);
+  Serial.println("Update installed, restarting into it");
+  Serial.flush();
+  WiFi.disconnect(true);
+  delay(200);
+  ESP.restart();
+}
+
 // ------------------------------------------------------------------ main
 
 void sleepNow() {
@@ -166,41 +282,31 @@ void sleepNow() {
   esp_deep_sleep_start();
 }
 
-void setup() {
-  Serial.begin(115200);
-  delay(300);
-  pinMode(KEY1_PIN, INPUT_PULLUP);
-  prefs.begin("birdframe", false);
-
-  bool forceSetup = (digitalRead(KEY1_PIN) == LOW);
-  if (!connectWiFi(forceSetup)) {
-    failedChecks++;
-    Serial.printf("No Wi-Fi (%d failed checks)\n", failedChecks);
-    sleepNow();
-  }
-
-  // 1. Has the picture changed?
+// Returns true if GitHub was reached and the picture is up to date.
+bool updatePicture() {
   static char idBuf[200];
   size_t got = 0;
+
+  // 1. Has the picture changed?
   if (!httpGet(String(FRAME_BASE_URL) + "frame.txt", (uint8_t*)idBuf, sizeof(idBuf) - 1, got) || got < 6) {
-    failedChecks++;
-    sleepNow();
+    return false;
   }
   idBuf[got] = 0;
   String id = String(idBuf);
   id = id.substring(0, id.indexOf('\n'));
   id.trim();
   failedChecks = 0;
+  keepThisVersion();  // reached GitHub and read the picture: this version works
   if (id == prefs.getString("shown", "")) {
     Serial.printf("Same picture (%s)\n", id.c_str());
-    sleepNow();
+    return true;
   }
 
   // 2. Download and show it.
   uint8_t* frame = (uint8_t*)ps_malloc(FRAME_BYTES);
   if (!frame) {
     Serial.println("Out of PSRAM - is Tools > PSRAM set to OPI PSRAM?");
-    sleepNow();
+    return true;
   }
   if (httpGet(String(FRAME_BASE_URL) + "frame.bin", frame, FRAME_BYTES, got) && got == FRAME_BYTES) {
     Serial.printf("New picture %s, drawing...\n", id.c_str());
@@ -209,6 +315,43 @@ void setup() {
     Serial.printf("Download incomplete (%u bytes)\n", (unsigned)got);
   }
   free(frame);
+  return true;
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(300);
+  pinMode(KEY1_PIN, INPUT_PULLUP);
+  prefs.begin("birdframe", false);
+
+  onTrial = runningOnTrial();
+  Serial.printf("\nBird frame, firmware build %lu%s\n", (unsigned long)FIRMWARE_BUILD,
+                onTrial ? " (new, on trial)" : "");
+#ifndef CONFIG_APP_ROLLBACK_ENABLE
+  Serial.println("Note: this ESP32 core has no automatic rollback");
+#endif
+  reviewLastUpdate();
+
+  bool pluggedIn = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TIMER;
+  bool forceSetup = (digitalRead(KEY1_PIN) == LOW);
+  if (!connectWiFi(forceSetup)) {
+    if (onTrial) rejectThisVersion("no Wi-Fi");
+    failedChecks++;
+    Serial.printf("No Wi-Fi (%d failed checks)\n", failedChecks);
+    sleepNow();
+  }
+
+  if (!updatePicture()) {
+    if (onTrial) rejectThisVersion("couldn't read the picture");
+    failedChecks++;
+    sleepNow();
+  }
+
+  // Look for new firmware when plugged in and every few hours after that.
+  if (pluggedIn || ++wakesSinceFirmwareCheck >= WAKES_PER_FIRMWARE_CHECK) {
+    wakesSinceFirmwareCheck = 0;
+    checkForUpdate();  // restarts into the new version if there is one
+  }
   sleepNow();
 }
 

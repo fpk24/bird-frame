@@ -1,0 +1,78 @@
+name: Build frame firmware
+
+# Compiles firmware/BirdFrame whenever it changes and publishes it to the
+# "firmware" branch. Frames check that branch every few hours and install
+# newer builds over Wi-Fi (see firmware/BirdFrame/BirdFrame.ino).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firmware/**"
+      - ".github/workflows/build-firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firmware
+
+env:
+  ESP32_CORE: "3.3.13"          # 4.x breaks Seeed_GFX2 for now
+  SEEED_GFX2_REF: "6df0c55"     # library version the code was checked against
+  BOARD_OPTIONS: "PSRAM=opi,CDCOnBoot=cdc"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Cache Arduino cores
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino15-esp32-${{ env.ESP32_CORE }}
+
+      - name: Install ESP32 core and libraries
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install "esp32:esp32@${ESP32_CORE}"
+          arduino-cli lib install WiFiManager
+          mkdir -p ~/Arduino/libraries
+          git clone -q https://github.com/Seeed-Studio/Seeed_GFX2 ~/Arduino/libraries/Seeed_GFX2
+          git -C ~/Arduino/libraries/Seeed_GFX2 checkout -q "$SEEED_GFX2_REF"
+          FQBN=$(arduino-cli board listall | grep -i "xiao_esp32s3_plus" | awk '{print $NF}' | head -n1)
+          echo "FQBN=$FQBN" >> "$GITHUB_ENV"
+          echo "Board: $FQBN"
+          arduino-cli board details -b "$FQBN" | grep -E "^Option:|^ +.*(✔|PSRAM|CDC|Partition|default)" | head -n 80 || true
+
+      - name: Compile
+        run: |
+          BUILD=$(git log -1 --format=%ct)
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          printf '// Set by GitHub.\n#define FIRMWARE_BUILD %sUL\n' "$BUILD" > firmware/BirdFrame/build_info.h
+          arduino-cli compile -b "$FQBN" --board-options "$BOARD_OPTIONS" \
+            --warnings default --output-dir build firmware/BirdFrame
+          ls -la build
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir out
+          cp build/BirdFrame.ino.bin out/firmware.bin
+          SIZE=$(stat -c %s out/firmware.bin)
+          MD5=$(md5sum out/firmware.bin | cut -d' ' -f1)
+          printf '%s\n%s\n%s\n%s\n' "$BUILD" "$SIZE" "$MD5" "${GITHUB_SHA::7}" > out/firmware.txt
+          cat out/firmware.txt
+          cd out
+          git init -q -b firmware
+          git add firmware.bin firmware.txt
+          git -c user.name="bird-frame" -c user.email="bird-frame@users.noreply.github.com" commit -q -m "Firmware build $BUILD (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" firmware
