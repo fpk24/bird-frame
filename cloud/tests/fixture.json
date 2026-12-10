@@ -1,0 +1,38 @@
+{
+  "Tunbridge Wells": [
+    {"speciesCode":"manduc","comName":"Mandarin Duck","sciName":"Aix galericulata","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"commer","comName":"Goosander","sciName":"Mergus merganser","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"cowpig1","comName":"Common Woodpigeon","sciName":"Columba palumbus","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"redkit1","comName":"Red Kite","sciName":"Milvus milvus","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"comkin1","comName":"Common Kingfisher","sciName":"Alcedo atthis","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"grswoo","comName":"Great Spotted Woodpecker","sciName":"Dendrocopos major","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"blutit","comName":"Eurasian Blue Tit","sciName":"Cyanistes caeruleus","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"lottit1","comName":"Long-tailed Tit","sciName":"Aegithalos caudatus","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"winwre4","comName":"Eurasian Wren","sciName":"Nannus troglodytes","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"eurrob1","comName":"European Robin","sciName":"Erithacus rubecula","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
+    {"speciesCode":"martit2","comName":"Marsh Tit","sciName":"Poecile palustris","locName":"Broadwater Warren RSPB Reserve","obsDt":"2026-12-09 09:47","locationPrivate":false},
+    {"speciesCode":"eurnut2","comName":"Eurasian Nuthatch","sciName":"Sitta europaea","locName":"Broadwater Warren RSPB Reserve","obsDt":"2026-12-09 09:47","locationPrivate":false},
+    {"speciesCode":"eurbul","comName":"Eurasian Bullfinch","sciName":"Pyrrhula pyrrhula","locName":"Broadwater Warren RSPB Reserve","obsDt":"2026-12-09 09:47","locationPrivate":false},
+    {"speciesCode":"redwin","comName":"Redwing","sciName":"Turdus iliacus","locName":"Grosvenor and Hilbert Park","obsDt":"2026-12-08 11:33","locationPrivate":true},
+    {"speciesCode":"eurgol","comName":"European Goldfinch","sciName":"Carduelis carduelis","locName":"Grosvenor and Hilbert Park","obsDt":"2026-12-08 11:33","locationPrivate":true},
+    {"speciesCode":"eugwoo2","comName":"Eurasian Green Woodpecker","sciName":"Picus viridis","locName":"Snipe Wood","obsDt":"2026-12-08 09:04","locationPrivate":true}
+  ],
+  "Gravesend": [
+    {"speciesCode":"norlap","comName":"Northern Lapwing","sciName":"Vanellus vanellus","locName":"Cliffe Woods, Rochester, Kent","obsDt":"2026-12-09 19:22","locationPrivate":true},
+    {"speciesCode":"litowl1","comName":"Little Owl","sciName":"Athene noctua","locName":"Cliffe Woods, Rochester, Kent","obsDt":"2026-12-09 19:22","locationPrivate":true},
+    {"speciesCode":"whwsco3","comName":"Velvet Scoter","sciName":"Melanitta fusca","locName":"East Tilbury River and Marshes (Full Area)","obsDt":"2026-12-09 13:37","locationPrivate":false},
+    {"speciesCode":"gnwtea","comName":"Eurasian/Green-winged Teal","sciName":"Anas crecca","locName":"Cliffe Pools RSPB Reserve","obsDt":"2026-12-09 11:21","locationPrivate":false},
+    {"speciesCode":"eugplo","comName":"European Golden Plover","sciName":"Pluvialis apricaria","locName":"Cliffe Pools RSPB Reserve","obsDt":"2026-12-09 11:21","locationPrivate":false},
+    {"speciesCode":"eurcur","comName":"Eurasian Curlew","sciName":"Numenius arquata","locName":"Cliffe Pools RSPB Reserve","obsDt":"2026-12-09 11:21","locationPrivate":false},
+    {"speciesCode":"wemhar1","comName":"Western Marsh Harrier","sciName":"Circus aeruginosus","locName":"Cliffe Pools RSPB Reserve","obsDt":"2026-12-09 11:21","locationPrivate":false},
+    {"speciesCode":"whiwag","comName":"Pied Wagtail/White Wagtail","sciName":"Motacilla alba","locName":"Cliffe Pools RSPB Reserve","obsDt":"2026-12-09 11:21","locationPrivate":false},
+    {"speciesCode":"pieavo1","comName":"Pied Avocet","sciName":"Recurvirostra avosetta","locName":"Tilbury Fort","obsDt":"2026-12-09 08:46","locationPrivate":false},
+    {"speciesCode":"bktgod","comName":"Black-tailed Godwit","sciName":"Limosa limosa","locName":"Tilbury Fort","obsDt":"2026-12-09 08:46","locationPrivate":false},
+    {"speciesCode":"bearee1","comName":"Bearded Tit","sciName":"Panurus biarmicus","locName":"East Tilbury River and Marshes (Full Area)","obsDt":"2026-12-08 11:43","locationPrivate":false},
+    {"speciesCode":"reebun","comName":"Common Reed Bunting","sciName":"Schoeniclus schoeniclus","locName":"East Tilbury River and Marshes (Full Area)","obsDt":"2026-12-08 11:43","locationPrivate":false},
+    {"speciesCode":"x00758","comName":"Greylag x Canada Goose (hybrid)","sciName":"Anser anser x Branta canadensis","locName":"East Tilbury River and Marshes (Full Area)","obsDt":"2026-12-08 08:15","locationPrivate":false},
+    {"speciesCode":"baitea","comName":"Baikal Teal","sciName":"Sibirionetta formosa","locName":"Tilbury Fort","obsDt":"2026-12-07 13:14","locationPrivate":false},
+    {"speciesCode":"lotduc","comName":"Long-tailed Duck","sciName":"Clangula hyemalis","locName":"Cliffe Pools RSPB Reserve","obsDt":"2026-12-07 12:05","locationPrivate":false},
+    {"speciesCode":"batgod","comName":"Bar-tailed Godwit","sciName":"Limosa lapponica","locName":"East Tilbury Marshes--Coalhouse Fort","obsDt":"2026-12-07 13:03","locationPrivate":false}
+  ]
+}

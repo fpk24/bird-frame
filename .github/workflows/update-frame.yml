@@ -1,0 +1,53 @@
+# Draws the frame's picture and publishes it to the "frame" branch.
+# Runs every 30 minutes from 06:00 to 21:30 UTC (covers UK daytime all year),
+# and on demand from the Actions tab ("Run workflow").
+name: Update bird frame
+
+on:
+  schedule:
+    - cron: "7,37 6-21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frame
+  cancel-in-progress: false
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: cloud/requirements.txt
+
+      - name: Install
+        run: pip install -r cloud/requirements.txt
+
+      - name: Draw the picture
+        env:
+          EBIRD_API_KEY: ${{ secrets.EBIRD_API_KEY }}
+          AREAS: ${{ secrets.AREAS }}
+        run: python cloud/birdframe.py --out out
+
+      - name: Publish if it changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -f out/frame.txt ] || { echo "Nothing drawn"; exit 0; }
+          new=$(head -n1 out/frame.txt)
+          old=$(gh api "repos/${GITHUB_REPOSITORY}/contents/frame.txt?ref=frame" --jq .content 2>/dev/null | base64 -d 2>/dev/null | head -n1 || true)
+          if [ "$new" = "$old" ]; then echo "Same picture as before ($new)"; exit 0; fi
+          cd out
+          git init -q -b frame
+          git add frame.bin frame.png frame.txt
+          git -c user.name="bird-frame" -c user.email="bird-frame@users.noreply.github.com" commit -q -m "Frame $new"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" frame
+          echo "Published $new: $(sed -n 2p frame.txt)"

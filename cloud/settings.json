@@ -1,0 +1,25 @@
+{
+  "message": "I love you",
+  "radius_km": 10,
+  "days_back": 3,
+  "change_every_minutes": 60,
+  "day_starts_hour": 7,
+  "day_ends_hour": 21,
+  "timezone": "Europe/London",
+  "favourites": [],
+  "common": [
+    "Columba livia",
+    "Columba palumbus",
+    "Corvus corone",
+    "Larus argentatus",
+    "Chroicocephalus ridibundus",
+    "Branta canadensis",
+    "Anas platyrhynchos",
+    "Sturnus vulgaris",
+    "Pica pica",
+    "Coloeus monedula",
+    "Streptopelia decaocto",
+    "Phasianus colchicus"
+  ],
+  "skip": []
+}
