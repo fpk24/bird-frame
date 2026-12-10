@@ -1,10 +1,9 @@
 // ---- Fill these in before uploading -------------------------------------
 
-// Where the picture lives: replace YOUR-GITHUB-NAME and YOUR-REPO-NAME.
-#define FRAME_BASE_URL "https://raw.githubusercontent.com/YOUR-GITHUB-NAME/YOUR-REPO-NAME/frame/"
+// Where the picture lives.
+#define FRAME_BASE_URL "https://raw.githubusercontent.com/fpk24/bird-frame/frame/"
 
-// Read-only GitHub token for a private repository (see the guide).
-// Leave as "" if the repository is public.
+// Read-only GitHub token, only needed if the repository is made private.
 #define GITHUB_TOKEN ""
 
 // How often the frame checks for a new picture.

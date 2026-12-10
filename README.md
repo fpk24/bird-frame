@@ -1,7 +1,7 @@
 # Bird frame
 
-A 7.5" e-paper frame that shows a bird recently seen near Tunbridge Wells or
-Gravesend, drawn as a 19th-century natural-history plate, with a short message.
+A 7.5" e-paper frame that shows a bird recently seen near home or work,
+drawn as a 19th-century natural-history plate, with a short message.
 
 - `cloud/` - the scheduled job: eBird sightings -> chosen bird -> 4-grey picture.
 - `.github/workflows/update-frame.yml` - runs it every 30 minutes and publishes
@@ -9,7 +9,7 @@ Gravesend, drawn as a 19th-century natural-history plate, with a short message.
 - `firmware/BirdFrame/` - Arduino code for the Seeed XIAO ePaper EE05 board.
 
 Repository secrets: `EBIRD_API_KEY`, `AREAS`
-(e.g. `Tunbridge Wells:51.1355,0.2335;Gravesend:51.4415,0.3700`).
+(e.g. `home:51.50,-0.12;work:51.45,0.37`). Private sightings show as "near home" / "near work".
 Change the message, timing or radius in `cloud/settings.json`.
 
 Test locally: `pip install pillow && python cloud/birdframe.py --fixture cloud/tests/fixture.json --out out`

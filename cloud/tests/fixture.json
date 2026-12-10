@@ -1,5 +1,5 @@
 {
-  "Tunbridge Wells": [
+  "home": [
     {"speciesCode":"manduc","comName":"Mandarin Duck","sciName":"Aix galericulata","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
     {"speciesCode":"commer","comName":"Goosander","sciName":"Mergus merganser","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
     {"speciesCode":"cowpig1","comName":"Common Woodpigeon","sciName":"Columba palumbus","locName":"Haysden Water","obsDt":"2026-12-09 13:20","locationPrivate":false},
@@ -17,7 +17,7 @@
     {"speciesCode":"eurgol","comName":"European Goldfinch","sciName":"Carduelis carduelis","locName":"Grosvenor and Hilbert Park","obsDt":"2026-12-08 11:33","locationPrivate":true},
     {"speciesCode":"eugwoo2","comName":"Eurasian Green Woodpecker","sciName":"Picus viridis","locName":"Snipe Wood","obsDt":"2026-12-08 09:04","locationPrivate":true}
   ],
-  "Gravesend": [
+  "work": [
     {"speciesCode":"norlap","comName":"Northern Lapwing","sciName":"Vanellus vanellus","locName":"Cliffe Woods, Rochester, Kent","obsDt":"2026-12-09 19:22","locationPrivate":true},
     {"speciesCode":"litowl1","comName":"Little Owl","sciName":"Athene noctua","locName":"Cliffe Woods, Rochester, Kent","obsDt":"2026-12-09 19:22","locationPrivate":true},
     {"speciesCode":"whwsco3","comName":"Velvet Scoter","sciName":"Melanitta fusca","locName":"East Tilbury River and Marshes (Full Area)","obsDt":"2026-12-09 13:37","locationPrivate":false},

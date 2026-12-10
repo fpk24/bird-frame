@@ -13,7 +13,7 @@ Runs on a schedule (GitHub Actions). Each run:
 Environment:
   EBIRD_API_KEY   eBird API key (a repository secret)
   AREAS           "Name:lat,lng;Name:lat,lng" (a repository secret), e.g.
-                  "Tunbridge Wells:51.1355,0.2335;Gravesend:51.4415,0.3700"
+                  "home:51.50,-0.12;work:51.45,0.37" (names appear as "near home")
 
 Local test without eBird:  python birdframe.py --fixture tests/fixture.json --now 2026-12-09T10:05
 """

@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # for the keep-alive step below
 
 concurrency:
   group: frame
@@ -20,6 +21,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # GitHub pauses scheduled workflows in public repos after 60 days without
+      # repository activity. Re-enabling it on every run keeps the schedule alive.
+      - name: Keep the schedule alive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/update-frame.yml/enable" || true
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
