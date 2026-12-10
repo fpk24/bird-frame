@@ -32,6 +32,7 @@
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <esp_sleep.h>
+#include <esp_log.h>
 
 #include <Seeed_GFX.h>
 #include "board/boards/XIAO_ePaper_Boards.h"
@@ -62,12 +63,20 @@ extern "C" bool verifyRollbackLater() { return true; }
 
 // ------------------------------------------------------------------ display
 
+static const int EPD_BUSY_PIN = 4;             // from Seeed_GFX2's EE05 pin map, for logging only
+
+void logDisplay(const char* step, unsigned long since) {
+  Serial.printf("  display: %s (%lu ms, busy pin %d)\n", step, millis() - since, digitalRead(EPD_BUSY_PIN));
+}
+
 bool startDisplay() {
   if (displayReady) return true;
+  unsigned long t = millis();
   if (!display.begin<Board_XIAO_ePaper_EE05, Config_Seeed_ePaper_7inch5_BW_UC8179>()) {
     Serial.printf("Display start failed: %s\n", display.lastResult().message);
     return false;
   }
+  logDisplay("started", t);
   displayReady = true;
   return true;
 }
@@ -82,23 +91,32 @@ void showMessage(const char* title, const char* line1, const char* line2, const 
   display.drawString(line1, 50, 190);
   display.drawString(line2, 50, 240);
   display.drawString(line3, 50, 290);
-  display.update();
+  unsigned long t = millis();
+  GfxResult r = display.refresh();
+  if (!r) Serial.printf("Message refresh failed: %s\n", r.message);
+  logDisplay("message drawn", t);
   // The bird has been replaced, so make sure the next good check redraws it.
   prefs.putString("shown", "");
 }
 
 bool showFrame(const uint8_t* data) {
   if (!startDisplay()) return false;
+  unsigned long t = millis();
   GfxResult mode = display.panel().configure(PanelMode::Gray4);
+  logDisplay("4-grey mode set", t);
   if (!mode) {
     Serial.printf("Gray4 mode failed: %s\n", mode.message);
     return false;
   }
+  t = millis();
   if (!display.pushImage4BPP(0, 0, 800, 480, data)) {
     Serial.println("pushImage4BPP failed");
     return false;
   }
+  logDisplay("picture sent", t);
+  t = millis();
   GfxResult r = display.refresh();
+  logDisplay("refresh finished", t);
   if (!r) {
     Serial.printf("Refresh failed: %s\n", r.message);
     return false;
@@ -321,6 +339,9 @@ bool updatePicture() {
 void setup() {
   Serial.begin(115200);
   delay(300);
+  // The screen's control lines share GPIO 43/44 with the chip's UART console;
+  // keep system log chatter off it so it can't disturb the display.
+  esp_log_level_set("*", ESP_LOG_NONE);
   pinMode(KEY1_PIN, INPUT_PULLUP);
   prefs.begin("birdframe", false);
 
@@ -331,6 +352,7 @@ void setup() {
   Serial.println("Note: this ESP32 core has no automatic rollback");
 #endif
   reviewLastUpdate();
+  startDisplay();  // start the screen before Wi-Fi, as Seeed's examples do
 
   bool pluggedIn = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TIMER;
   bool forceSetup = (digitalRead(KEY1_PIN) == LOW);
