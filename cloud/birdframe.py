@@ -108,6 +108,8 @@ class Plates:
                     self.files[Path(n).stem] = (z, n)
                 elif n == "credits.json":
                     self.credits.update(json.loads(z.read(n)))
+        books = ASSETS / "plate_books.json"  # made by tools/plate_books.py
+        self.books: dict[str, str] = json.loads(books.read_text()) if books.exists() else {}
         if not self.files:
             raise SystemExit("No bird plates found (cloud/assets/birds-*.zip)")
         aliases = json.loads((ASSETS / "aliases.json").read_text())
@@ -282,6 +284,7 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     body = font("CrimsonText-Regular.ttf", 21)
     latin = font("CrimsonText-Italic.ttf", 22)
     tiny = font("CrimsonText-Regular.ttf", 16)
+    tiny_italic = font("CrimsonText-Italic.ttf", 16)
     love = font("EBGaramond-Italic.ttf", 34)
 
     y = 60
@@ -308,7 +311,17 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     source = plates.credits.get(art_key, "")
     who = CREDIT_NAMES.get(source, source.title()) if source else ""
     if who:
-        d.text((30, 458), f"Artist: {who}", font=tiny, fill=85, anchor="ls")
+        # "Gould, The Birds of Europe" with the book in italics, as long
+        # as it stays clear of the message; otherwise just the artist.
+        lead = who
+        book = plates.books.get(art_key)
+        room = d.textbbox((right, 440), settings["message"], font=love, anchor="rs")[0] - 50
+        if book and 30 + d.textlength(lead + ", ", font=tiny) + d.textlength(book, font=tiny_italic) <= room:
+            lead += ", "
+            d.text((30, 458), lead, font=tiny, fill=85, anchor="ls")
+            d.text((30 + d.textlength(lead, font=tiny), 458), book, font=tiny_italic, fill=85, anchor="ls")
+        else:
+            d.text((30, 458), lead, font=tiny, fill=85, anchor="ls")
 
     # Text was drawn antialiased; snap everything to the 4 greys without dithering.
     return to_levels(canvas, dither=False)
