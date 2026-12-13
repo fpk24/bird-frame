@@ -219,7 +219,7 @@ def just_seen(birds: list[dict], now: dt.datetime, settings: dict) -> dict | Non
     return dict(best, live=True)
 
 
-def visitor(now: dt.datetime, settings: dict, visited: str) -> dict | None:
+def visitor(now: dt.datetime, settings: dict, visited: str, force: bool = False) -> dict | None:
     """Once a day a special guest takes the frame for a single update: the first
     run after a random daytime moment (a new moment each day). `visited` is the
     date of the last visit, carried in frame.txt, so a late or skipped GitHub
@@ -232,7 +232,7 @@ def visitor(now: dt.datetime, settings: dict, visited: str) -> dict | None:
         arrive = start + rng.randrange(0, end - start - 30)
         print(f"{v['name']} visits today at {arrive // 60:02d}:{arrive % 60:02d}"
               + (" (been already)" if visited == today else ""))
-        if visited != today and arrive <= minutes < end:
+        if force or (visited != today and arrive <= minutes < end):
             return {"code": v["plate"], "sci": v["sci"], "name": v["name"], "place": v["place"],
                     "when": now, "has_time": False, "when_text": v.get("seen", "Unknown"),
                     "art": v["plate"], "book": v.get("book"), "notable": False, "live": False}
@@ -407,6 +407,7 @@ def main() -> None:
     ap.add_argument("--fixture", help="JSON {area name: [eBird observations]} instead of calling eBird")
     ap.add_argument("--now", help="pretend time, e.g. 2026-12-09T10:05 (UK time)")
     ap.add_argument("--bird", help="test only: force this eBird species code")
+    ap.add_argument("--visitor-now", action="store_true", help="test only: show today's visitor right away")
     ap.add_argument("--previous", help="the frame.txt currently published (remembers today's visitor)")
     args = ap.parse_args()
 
@@ -435,8 +436,13 @@ def main() -> None:
         for line in Path(args.previous).read_text().splitlines():
             if line.startswith("visited:"):
                 visited = line.split(":", 1)[1].strip()
-    bird = next(b for b in birds if b["code"] == args.bird) if args.bird else pick(birds, now, settings, visited)
-    if bird.get("when_text"):  # a visitor: remember today's visit
+    if args.visitor_now:
+        bird = visitor(now, settings, visited, force=True)
+    elif args.bird:
+        bird = next(b for b in birds if b["code"] == args.bird)
+    else:
+        bird = pick(birds, now, settings, visited)
+    if bird.get("when_text") and not args.visitor_now:  # a visitor: remember today's visit
         visited = f"{now:%Y-%m-%d}"
     image = render(bird, now, settings, plates)
     data = pack(image)
