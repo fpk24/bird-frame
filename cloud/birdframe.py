@@ -219,28 +219,31 @@ def just_seen(birds: list[dict], now: dt.datetime, settings: dict) -> dict | Non
     return dict(best, live=True)
 
 
-def visitor(now: dt.datetime, settings: dict) -> dict | None:
-    """Once a day, at a random time in the daytime, a special guest takes the
-    frame for a while (settings "visitors"; the time changes every day)."""
+def visitor(now: dt.datetime, settings: dict, visited: str) -> dict | None:
+    """Once a day a special guest takes the frame for a single update: the first
+    run after a random daytime moment (a new moment each day). `visited` is the
+    date of the last visit, carried in frame.txt, so a late or skipped GitHub
+    run can't show him twice or miss him."""
     start, end = settings["day_starts_hour"] * 60, settings["day_ends_hour"] * 60
     minutes = now.hour * 60 + now.minute
+    today = f"{now:%Y-%m-%d}"
     for v in settings.get("visitors", []):
-        stay = v.get("stay_minutes", 60)
-        rng = random.Random(f"{v['plate']}-{now:%Y-%m-%d}")
-        arrive = start + rng.randrange(0, end - start - stay)
-        print(f"{v['name']} visits today at {arrive // 60:02d}:{arrive % 60:02d} for {stay} minutes")
-        if arrive <= minutes < arrive + stay:
+        rng = random.Random(f"{v['plate']}-{today}")
+        arrive = start + rng.randrange(0, end - start - 30)
+        print(f"{v['name']} visits today at {arrive // 60:02d}:{arrive % 60:02d}"
+              + (" (been already)" if visited == today else ""))
+        if visited != today and arrive <= minutes < end:
             return {"code": v["plate"], "sci": v["sci"], "name": v["name"], "place": v["place"],
                     "when": now, "has_time": False, "when_text": v.get("seen", "Unknown"),
                     "art": v["plate"], "book": v.get("book"), "notable": False, "live": False}
     return None
 
 
-def pick(birds: list[dict], now: dt.datetime, settings: dict) -> dict:
+def pick(birds: list[dict], now: dt.datetime, settings: dict, visited: str = "") -> dict:
     """Something just seen if there is one; otherwise a rotation through the
     last few days' birds that gives the same answer for every run in one time
     slot, so the frame isn't redrawn needlessly."""
-    guest = visitor(now, settings)
+    guest = visitor(now, settings, visited)
     if guest:
         return guest
     live = just_seen(birds, now, settings)
@@ -404,6 +407,7 @@ def main() -> None:
     ap.add_argument("--fixture", help="JSON {area name: [eBird observations]} instead of calling eBird")
     ap.add_argument("--now", help="pretend time, e.g. 2026-12-09T10:05 (UK time)")
     ap.add_argument("--bird", help="test only: force this eBird species code")
+    ap.add_argument("--previous", help="the frame.txt currently published (remembers today's visitor)")
     args = ap.parse_args()
 
     settings = load_settings()
@@ -426,7 +430,14 @@ def main() -> None:
         print("No birds with artwork in the results; leaving the current frame as it is.")
         sys.exit(0)
 
-    bird = next(b for b in birds if b["code"] == args.bird) if args.bird else pick(birds, now, settings)
+    visited = ""
+    if args.previous and Path(args.previous).exists():
+        for line in Path(args.previous).read_text().splitlines():
+            if line.startswith("visited:"):
+                visited = line.split(":", 1)[1].strip()
+    bird = next(b for b in birds if b["code"] == args.bird) if args.bird else pick(birds, now, settings, visited)
+    if bird.get("when_text"):  # a visitor: remember today's visit
+        visited = f"{now:%Y-%m-%d}"
     image = render(bird, now, settings, plates)
     data = pack(image)
 
@@ -436,7 +447,7 @@ def main() -> None:
     preview = image.convert("RGB")
     preview.save(out / "frame.png")
     ident = hashlib.sha1(data).hexdigest()[:12]
-    (out / "frame.txt").write_text(f"{ident}\n{bird['name']} | {bird['place'].replace(chr(10), ', ')} | {bird['when']:%Y-%m-%d %H:%M}\n")
+    (out / "frame.txt").write_text(f"{ident}\n{bird['name']} | {bird['place'].replace(chr(10), ', ')} | {bird['when']:%Y-%m-%d %H:%M}\nvisited: {visited}\n")
     mode = "visitor" if bird.get("when_text") else "just seen" if bird.get("live") else "rotation"
     print(f"{ident}  {bird['name']} ({bird['sci']}) at {bird['place'].replace(chr(10), ', ')} [{mode}{', notable' if bird['notable'] else ''}], {len(birds)} species to choose from")
 

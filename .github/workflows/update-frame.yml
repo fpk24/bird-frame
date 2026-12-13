@@ -1,11 +1,11 @@
 # Draws the frame's picture and publishes it to the "frame" branch.
-# Runs every 30 minutes from 06:00 to 21:30 UTC (covers UK daytime all year),
+# Runs every 15 minutes from 06:00 to 21:52 UTC (covers UK daytime all year),
 # and on demand from the Actions tab ("Run workflow").
 name: Update bird frame
 
 on:
   schedule:
-    - cron: "7,37 6-21 * * *"
+    - cron: "7,22,37,52 6-21 * * *"
   workflow_dispatch:
 
 permissions:
@@ -43,7 +43,11 @@ jobs:
         env:
           EBIRD_API_KEY: ${{ secrets.EBIRD_API_KEY }}
           AREAS: ${{ secrets.AREAS }}
-        run: python cloud/birdframe.py --out out
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # the published frame.txt remembers whether today's visitor has been
+          gh api "repos/${GITHUB_REPOSITORY}/contents/frame.txt?ref=frame" --jq .content 2>/dev/null | base64 -d > previous.txt 2>/dev/null || true
+          python cloud/birdframe.py --out out --previous previous.txt
 
       - name: Publish if it changed
         env:
