@@ -281,7 +281,7 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     small = font("CrimsonText-SemiBold.ttf", 17)
     body = font("CrimsonText-Regular.ttf", 21)
     latin = font("CrimsonText-Italic.ttf", 22)
-    tiny = font("CrimsonText-Regular.ttf", 13)
+    tiny = font("CrimsonText-Regular.ttf", 16)
     love = font("EBGaramond-Italic.ttf", 34)
 
     y = 60
@@ -307,8 +307,8 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     d.text((right, 440), settings["message"], font=love, fill=0, anchor="rs")
     source = plates.credits.get(art_key, "")
     who = CREDIT_NAMES.get(source, source.title()) if source else ""
-    credit = f"Plate: {who}, via Fugleramme · sightings: eBird" if who else "Plate via Fugleramme · sightings: eBird"
-    d.text((30, 458), credit, font=tiny, fill=85, anchor="ls")
+    if who:
+        d.text((30, 458), f"Artist: {who}", font=tiny, fill=85, anchor="ls")
 
     # Text was drawn antialiased; snap everything to the 4 greys without dithering.
     return to_levels(canvas, dither=False)
