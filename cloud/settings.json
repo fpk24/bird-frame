@@ -9,6 +9,7 @@
   "change_every_minutes": 60,
   "day_starts_hour": 7,
   "day_ends_hour": 21,
+  "morning_from_hour": 5,
   "timezone": "Europe/London",
   "favourites": [],
   "common": [

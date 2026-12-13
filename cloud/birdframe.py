@@ -393,6 +393,45 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     return to_levels(canvas, dither=False)
 
 
+def greeting_for(now: dt.datetime, settings: dict) -> str | None:
+    """'morning' first thing (before the birds start), 'night' once they stop."""
+    start, end = settings["day_starts_hour"], settings["day_ends_hour"]
+    if now.hour >= end or now.hour < settings.get("morning_from_hour", 5):
+        return "night"
+    if now.hour < start:
+        return "morning"
+    return None
+
+
+def render_greeting(kind: str, now: dt.datetime, settings: dict) -> Image.Image:
+    """A screen with no bird: good morning and the date, or goodnight and the message."""
+    canvas = Image.new("L", (W, H), 255)
+    d = ImageDraw.Draw(canvas)
+    big = font("CormorantGaramond-Italic.ttf", 104)
+    small = font("CrimsonText-SemiBold.ttf", 22)
+    love = font("EBGaramond-Italic.ttf", 42)
+    cx = W // 2
+    if kind == "morning":
+        d.text((cx, 235), "Good morning", font=big, fill=0, anchor="ms")
+        d.line((cx - 70, 278, cx + 70, 278), fill=85, width=1)
+        d.text((cx, 325), now.strftime("%A %-d %B").upper(), font=small, fill=85, anchor="ms")
+    else:
+        d.text((cx, 235), "Goodnight", font=big, fill=0, anchor="ms")
+        d.line((cx - 70, 278, cx + 70, 278), fill=85, width=1)
+        d.text((cx, 335), settings["message"], font=love, fill=0, anchor="ms")
+    return to_levels(canvas, dither=False)
+
+
+def write_frame(out: Path, image: Image.Image, summary: str, visited: str) -> str:
+    data = pack(image)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "frame.bin").write_bytes(data)
+    image.convert("RGB").save(out / "frame.png")
+    ident = hashlib.sha1(data).hexdigest()[:12]
+    (out / "frame.txt").write_text(f"{ident}\n{summary}\nvisited: {visited}\n")
+    return ident
+
+
 def pack(indexed: Image.Image) -> bytes:
     px = indexed.tobytes()  # one palette index (0..3) per pixel, row by row
     assert len(px) == W * H and max(px) <= 3
@@ -414,6 +453,22 @@ def main() -> None:
     settings = load_settings()
     tz = ZoneInfo(settings["timezone"])
     now = dt.datetime.fromisoformat(args.now).replace(tzinfo=tz) if args.now else dt.datetime.now(tz)
+    out = Path(args.out)
+
+    visited = ""
+    if args.previous and Path(args.previous).exists():
+        for line in Path(args.previous).read_text().splitlines():
+            if line.startswith("visited:"):
+                visited = line.split(":", 1)[1].strip()
+
+    # Before the birds start and after they stop: a greeting, no bird (no eBird needed).
+    greeting = None if (args.bird or args.visitor_now) else greeting_for(now, settings)
+    if greeting:
+        image = render_greeting(greeting, now, settings)
+        title = "Good morning" if greeting == "morning" else "Goodnight"
+        ident = write_frame(out, image, f"{title} | {now:%Y-%m-%d %H:%M}", visited)
+        print(f"{ident}  {title} screen")
+        return
 
     if args.fixture:
         data = json.loads(Path(args.fixture).read_text())
@@ -431,11 +486,6 @@ def main() -> None:
         print("No birds with artwork in the results; leaving the current frame as it is.")
         sys.exit(0)
 
-    visited = ""
-    if args.previous and Path(args.previous).exists():
-        for line in Path(args.previous).read_text().splitlines():
-            if line.startswith("visited:"):
-                visited = line.split(":", 1)[1].strip()
     if args.visitor_now:
         bird = visitor(now, settings, visited, force=True)
     elif args.bird:
@@ -445,15 +495,8 @@ def main() -> None:
     if bird.get("when_text") and not args.visitor_now:  # a visitor: remember today's visit
         visited = f"{now:%Y-%m-%d}"
     image = render(bird, now, settings, plates)
-    data = pack(image)
-
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "frame.bin").write_bytes(data)
-    preview = image.convert("RGB")
-    preview.save(out / "frame.png")
-    ident = hashlib.sha1(data).hexdigest()[:12]
-    (out / "frame.txt").write_text(f"{ident}\n{bird['name']} | {bird['place'].replace(chr(10), ', ')} | {bird['when']:%Y-%m-%d %H:%M}\nvisited: {visited}\n")
+    summary = f"{bird['name']} | {bird['place'].replace(chr(10), ', ')} | {bird['when']:%Y-%m-%d %H:%M}"
+    ident = write_frame(out, image, summary, visited)
     mode = "visitor" if bird.get("when_text") else "just seen" if bird.get("live") else "rotation"
     print(f"{ident}  {bird['name']} ({bird['sci']}) at {bird['place'].replace(chr(10), ', ')} [{mode}{', notable' if bird['notable'] else ''}], {len(birds)} species to choose from")
 
