@@ -34,5 +34,17 @@
     "Corvus frugilegus",
     "Psittacula krameri"
   ],
-  "skip": []
+  "skip": [],
+  "visitors": [
+    {
+      "name": "Squirmington",
+      "sci": "Blackius Caticus",
+      "seen": "Unknown",
+      "place": "Linnaean St, Cambridge, Massachusetts",
+      "plate": "squirmington",
+      "artist": "Flynn Kelleher",
+      "book": "Flem’s Travels",
+      "stay_minutes": 60
+    }
+  ]
 }

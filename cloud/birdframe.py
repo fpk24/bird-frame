@@ -116,6 +116,9 @@ class Plates:
                     self.files[Path(n).stem] = (z, n)
                 elif n == "credits.json":
                     self.credits.update(json.loads(z.read(n)))
+        for v in load_settings().get("visitors", []):  # e.g. Squirmington the cat
+            self.files[v["plate"]] = (None, str(ASSETS / f"{v['plate']}.webp"))
+            self.credits[v["plate"]] = v["artist"]
         books = ASSETS / "plate_books.json"  # made by tools/plate_books.py
         self.books: dict[str, str] = json.loads(books.read_text()) if books.exists() else {}
         if not self.files:
@@ -216,10 +219,30 @@ def just_seen(birds: list[dict], now: dt.datetime, settings: dict) -> dict | Non
     return dict(best, live=True)
 
 
+def visitor(now: dt.datetime, settings: dict) -> dict | None:
+    """Once a day, at a random time in the daytime, a special guest takes the
+    frame for a while (settings "visitors"; the time changes every day)."""
+    start, end = settings["day_starts_hour"] * 60, settings["day_ends_hour"] * 60
+    minutes = now.hour * 60 + now.minute
+    for v in settings.get("visitors", []):
+        stay = v.get("stay_minutes", 60)
+        rng = random.Random(f"{v['plate']}-{now:%Y-%m-%d}")
+        arrive = start + rng.randrange(0, end - start - stay)
+        print(f"{v['name']} visits today at {arrive // 60:02d}:{arrive % 60:02d} for {stay} minutes")
+        if arrive <= minutes < arrive + stay:
+            return {"code": v["plate"], "sci": v["sci"], "name": v["name"], "place": v["place"],
+                    "when": now, "has_time": False, "when_text": v.get("seen", "Unknown"),
+                    "art": v["plate"], "book": v.get("book"), "notable": False, "live": False}
+    return None
+
+
 def pick(birds: list[dict], now: dt.datetime, settings: dict) -> dict:
     """Something just seen if there is one; otherwise a rotation through the
     last few days' birds that gives the same answer for every run in one time
     slot, so the frame isn't redrawn needlessly."""
+    guest = visitor(now, settings)
+    if guest:
+        return guest
     live = just_seen(birds, now, settings)
     if live:
         return live
@@ -308,7 +331,7 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     variants = plates.variants(b["art"])
     art_key = variants[now.toordinal() % len(variants)]  # a different plate on different days
     z, name = plates.files[art_key]
-    plate = Image.open(z.open(name)).convert("L")
+    plate = Image.open(z.open(name) if z else name).convert("L")
     plate.thumbnail((400, 405), Image.LANCZOS)  # stays clear of the credit line
     plate = ImageOps.autocontrast(plate, cutoff=1)
     plate = ImageEnhance.Contrast(plate).enhance(1.1).point(lambda v: 255 if v > 222 else v)
@@ -339,7 +362,7 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     y += 14
     d.text((x, y), "Just seen near you" if b.get("live") else "Latest sighting near you", font=small, fill=0)
     y += 24
-    d.text((x, y), when_text(b, now), font=body, fill=85)
+    d.text((x, y), b.get("when_text") or when_text(b, now), font=body, fill=85)
     y += 26
     for ln in wrap(d, b["place"], body, right - x):
         d.text((x, y), ln, font=body, fill=85)
@@ -353,7 +376,7 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
         # "Gould, The Birds of Europe" with the book in italics, as long
         # as it stays clear of the message; otherwise just the artist.
         lead = who
-        book = plates.books.get(art_key)
+        book = b.get("book") or plates.books.get(art_key)
         room = d.textbbox((right, 440), message, font=love, anchor="rs")[0] - 50
         if book and 30 + d.textlength(lead + ", ", font=tiny) + d.textlength(book, font=tiny_italic) <= room:
             lead += ", "
@@ -413,7 +436,7 @@ def main() -> None:
     preview.save(out / "frame.png")
     ident = hashlib.sha1(data).hexdigest()[:12]
     (out / "frame.txt").write_text(f"{ident}\n{bird['name']} | {bird['place']} | {bird['when']:%Y-%m-%d %H:%M}\n")
-    mode = "just seen" if bird.get("live") else "rotation"
+    mode = "visitor" if bird.get("when_text") else "just seen" if bird.get("live") else "rotation"
     print(f"{ident}  {bird['name']} ({bird['sci']}) at {bird['place']} [{mode}{', notable' if bird['notable'] else ''}], {len(birds)} species to choose from")
 
 
