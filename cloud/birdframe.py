@@ -394,11 +394,15 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
 
 
 def greeting_for(now: dt.datetime, settings: dict) -> str | None:
-    """'morning' first thing (before the birds start), 'night' once they stop."""
-    start, end = settings["day_starts_hour"], settings["day_ends_hour"]
-    if now.hour >= end or now.hour < settings.get("morning_from_hour", 5):
+    """'morning' from morning_from until birds_from, 'night' once the birds stop
+    (day_ends_hour) until morning_from. Times are UK clock times like "04:00"."""
+    def mins(hhmm: str) -> int:
+        h, m = hhmm.split(":")
+        return int(h) * 60 + int(m)
+    now_m = now.hour * 60 + now.minute
+    if now_m >= settings["day_ends_hour"] * 60 or now_m < mins(settings.get("morning_from", "04:00")):
         return "night"
-    if now.hour < start:
+    if now_m < mins(settings.get("birds_from", "06:30")):
         return "morning"
     return None
 

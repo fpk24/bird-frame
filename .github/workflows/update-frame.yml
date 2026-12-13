@@ -1,11 +1,11 @@
 # Draws the frame's picture and publishes it to the "frame" branch.
-# Runs every 15 minutes from 06:00 to 21:52 UTC (covers UK daytime all year),
+# Runs every 15 minutes from 04:00 to 21:52 UTC (backup: cron-job.org is the main timer),
 # and on demand from the Actions tab ("Run workflow").
 name: Update bird frame
 
 on:
   schedule:
-    - cron: "7,22,37,52 6-21 * * *"
+    - cron: "7,22,37,52 4-21 * * *"
   workflow_dispatch:
 
 permissions:
