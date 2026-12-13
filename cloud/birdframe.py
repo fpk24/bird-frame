@@ -153,7 +153,9 @@ def tidy_common_name(name: str) -> str:
                   r"Jay|Jackdaw|Nuthatch|Treecreeper|Siskin|Coot|Teal|Wigeon|Sparrowhawk|Skylark|"
                   r"Woodcock|Curlew|Oystercatcher|Blackcap|Greenfinch|Linnet|Chaffinch|Starling|"
                   r"Kestrel|Buzzard|Kingfisher|Magpie|Moorhen|Pheasant|Snipe|Redshank|Greenshank|"
-                  r"Pochard|Shelduck|Stonechat|Green Woodpecker|Golden Plover)\b)", "", name)
+                  r"Pochard|Shelduck|Stonechat|Green Woodpecker|Golden Plover|Raven)\b)", "", name)
+    name = re.sub(r"^Northern (?=(Shoveler|Pintail|Lapwing|Wheatear|Gannet|Goshawk|Fulmar)\b)", "", name)
+    name = re.sub(r"^Great (?=Cormorant\b)", "", name)
     return name
 
 
