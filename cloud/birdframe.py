@@ -364,7 +364,8 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     y += 24
     d.text((x, y), b.get("when_text") or when_text(b, now), font=body, fill=85)
     y += 26
-    for ln in wrap(d, b["place"], body, right - x):
+    place_lines = [ln for part in b["place"].split("\n") for ln in wrap(d, part, body, right - x)]
+    for ln in place_lines:
         d.text((x, y), ln, font=body, fill=85)
         y += 26
 
@@ -435,9 +436,9 @@ def main() -> None:
     preview = image.convert("RGB")
     preview.save(out / "frame.png")
     ident = hashlib.sha1(data).hexdigest()[:12]
-    (out / "frame.txt").write_text(f"{ident}\n{bird['name']} | {bird['place']} | {bird['when']:%Y-%m-%d %H:%M}\n")
+    (out / "frame.txt").write_text(f"{ident}\n{bird['name']} | {bird['place'].replace(chr(10), ', ')} | {bird['when']:%Y-%m-%d %H:%M}\n")
     mode = "visitor" if bird.get("when_text") else "just seen" if bird.get("live") else "rotation"
-    print(f"{ident}  {bird['name']} ({bird['sci']}) at {bird['place']} [{mode}{', notable' if bird['notable'] else ''}], {len(birds)} species to choose from")
+    print(f"{ident}  {bird['name']} ({bird['sci']}) at {bird['place'].replace(chr(10), ', ')} [{mode}{', notable' if bird['notable'] else ''}], {len(birds)} species to choose from")
 
 
 if __name__ == "__main__":
