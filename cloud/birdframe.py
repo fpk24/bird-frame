@@ -73,13 +73,21 @@ def parse_areas(text: str) -> list[tuple[str, float, float]]:
 # ---------------------------------------------------------------- eBird
 
 def fetch_area(key: str, lat: float, lng: float, settings: dict) -> list[dict]:
+    """Latest sighting of each species nearby, plus eBird's "notable" reports
+    (birds that are rare for the area or season), marked with "_notable"."""
+    recent = ebird_get(key, "data/obs/geo/recent", lat, lng, settings)
+    notable = ebird_get(key, "data/obs/geo/recent/notable", lat, lng, settings)
+    return recent + [dict(o, _notable=True) for o in notable]
+
+
+def ebird_get(key: str, path: str, lat: float, lng: float, settings: dict) -> list[dict]:
     query = urllib.parse.urlencode({
         "lat": f"{lat:.4f}", "lng": f"{lng:.4f}",
         "dist": settings["radius_km"], "back": settings["days_back"],
         "sppLocale": "en_UK",
     })
     req = urllib.request.Request(
-        f"https://api.ebird.org/v2/data/obs/geo/recent?{query}",
+        f"https://api.ebird.org/v2/{path}?{query}",
         headers={"X-eBirdApiToken": key, "User-Agent": "bird-frame/1.0"})
     for attempt in range(3):
         try:
@@ -161,6 +169,7 @@ def tidy_place(obs: dict, area: str) -> str:
 
 def collect(results: list[tuple[str, list[dict]]], plates: Plates, settings: dict) -> list[dict]:
     skip = set(settings.get("skip", []))
+    notable = {o["speciesCode"] for _, obs in results for o in obs if o.get("_notable")}
     best: dict[str, dict] = {}
     for area, observations in results:
         for o in observations:
@@ -177,7 +186,7 @@ def collect(results: list[tuple[str, list[dict]]], plates: Plates, settings: dic
             best[o["speciesCode"]] = {
                 "code": o["speciesCode"], "sci": sci, "name": tidy_common_name(o["comName"]),
                 "place": tidy_place(o, area), "when": when, "has_time": len(o["obsDt"]) > 10,
-                "art": key,
+                "art": key, "notable": o["speciesCode"] in notable, "live": False,
             }
     return list(best.values())
 
@@ -187,8 +196,32 @@ def parse_obs_time(text: str, tz: str) -> dt.datetime:
     return dt.datetime.strptime(text, fmt).replace(tzinfo=ZoneInfo(tz))
 
 
+def just_seen(birds: list[dict], now: dt.datetime, settings: dict) -> dict | None:
+    """A bird reported in the last few hours that isn't an everyday one, if any.
+
+    eBird's notable (locally rare) reports come first, then favourites, then
+    the most recent report. This follows what birders near her are finding
+    right now, so it changes whenever something new comes in rather than on a
+    timetable."""
+    window = dt.timedelta(hours=settings.get("just_seen_hours", 3))
+    common = set(settings.get("common", []))
+    favourites = set(settings.get("favourites", []))
+    live = [b for b in birds
+            if b["has_time"] and b["sci"] not in common and dt.timedelta(0) <= now - b["when"] <= window]
+    if not live:
+        return None
+    best = max(live, key=lambda b: (b["notable"], b["sci"] in favourites, b["when"], b["code"]))
+    return dict(best, live=True)
+
+
 def pick(birds: list[dict], now: dt.datetime, settings: dict) -> dict:
-    """Same answer for every run in one time slot, so the frame isn't redrawn needlessly."""
+    """Something just seen if there is one; otherwise a rotation through the
+    last few days' birds that gives the same answer for every run in one time
+    slot, so the frame isn't redrawn needlessly."""
+    live = just_seen(birds, now, settings)
+    if live:
+        return live
+
     newest = max(b["when"] for b in birds)
     fresh = [b for b in birds if newest - b["when"] <= dt.timedelta(hours=24)]
     pool = fresh if len(fresh) >= 6 else birds
@@ -198,11 +231,14 @@ def pick(birds: list[dict], now: dt.datetime, settings: dict) -> dict:
     seed = now.strftime("%Y-%m-%d")
     rng = random.Random(seed)
     fav = sorted((b for b in pool if b["sci"] in favourites), key=lambda b: b["code"])
-    rare = sorted((b for b in pool if b["sci"] not in common and b["sci"] not in favourites), key=lambda b: b["code"])
-    usual = sorted((b for b in pool if b["sci"] in common and b["sci"] not in favourites), key=lambda b: b["code"])
+    rest = [b for b in pool if b["sci"] not in favourites]
+    notable = sorted((b for b in rest if b["notable"]), key=lambda b: b["code"])
+    rare = sorted((b for b in rest if not b["notable"] and b["sci"] not in common), key=lambda b: b["code"])
+    usual = sorted((b for b in rest if not b["notable"] and b["sci"] in common), key=lambda b: b["code"])
+    rng.shuffle(notable)
     rng.shuffle(rare)
     rng.shuffle(usual)
-    order = fav + rare + usual
+    order = fav + notable + rare + usual
 
     start, end = settings["day_starts_hour"], settings["day_ends_hour"]
     minutes = (now.hour - start) * 60 + now.minute
@@ -299,7 +335,7 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
     y += 40
     d.line((x, y, right, y), fill=0, width=1)
     y += 14
-    d.text((x, y), "Latest sighting near you", font=small, fill=0)
+    d.text((x, y), "Just seen near you" if b.get("live") else "Latest sighting near you", font=small, fill=0)
     y += 24
     d.text((x, y), when_text(b, now), font=body, fill=85)
     y += 26
@@ -307,7 +343,8 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
         d.text((x, y), ln, font=body, fill=85)
         y += 26
 
-    d.text((right, 440), settings["message"], font=love, fill=0, anchor="rs")
+    message = settings.get("messages_for", {}).get(b["sci"], settings["message"])
+    d.text((right, 440), message, font=love, fill=0, anchor="rs")
     source = plates.credits.get(art_key, "")
     who = CREDIT_NAMES.get(source, source.title()) if source else ""
     if who:
@@ -315,7 +352,7 @@ def render(b: dict, now: dt.datetime, settings: dict, plates: Plates) -> Image.I
         # as it stays clear of the message; otherwise just the artist.
         lead = who
         book = plates.books.get(art_key)
-        room = d.textbbox((right, 440), settings["message"], font=love, anchor="rs")[0] - 50
+        room = d.textbbox((right, 440), message, font=love, anchor="rs")[0] - 50
         if book and 30 + d.textlength(lead + ", ", font=tiny) + d.textlength(book, font=tiny_italic) <= room:
             lead += ", "
             d.text((30, 458), lead, font=tiny, fill=85, anchor="ls")
@@ -374,7 +411,8 @@ def main() -> None:
     preview.save(out / "frame.png")
     ident = hashlib.sha1(data).hexdigest()[:12]
     (out / "frame.txt").write_text(f"{ident}\n{bird['name']} | {bird['place']} | {bird['when']:%Y-%m-%d %H:%M}\n")
-    print(f"{ident}  {bird['name']} ({bird['sci']}) at {bird['place']}, {len(birds)} species to choose from")
+    mode = "just seen" if bird.get("live") else "rotation"
+    print(f"{ident}  {bird['name']} ({bird['sci']}) at {bird['place']} [{mode}{', notable' if bird['notable'] else ''}], {len(birds)} species to choose from")
 
 
 if __name__ == "__main__":

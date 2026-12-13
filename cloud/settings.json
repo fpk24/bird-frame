@@ -1,7 +1,11 @@
 {
   "message": "I love you – Flin",
+  "messages_for": {
+    "Parus major": "see above"
+  },
   "radius_km": 10,
   "days_back": 3,
+  "just_seen_hours": 3,
   "change_every_minutes": 60,
   "day_starts_hour": 7,
   "day_ends_hour": 21,
@@ -19,7 +23,16 @@
     "Pica pica",
     "Coloeus monedula",
     "Streptopelia decaocto",
-    "Phasianus colchicus"
+    "Phasianus colchicus",
+    "Anser anser",
+    "Alopochen aegyptiaca",
+    "Cygnus olor",
+    "Larus fuscus",
+    "Larus canus",
+    "Fulica atra",
+    "Gallinula chloropus",
+    "Corvus frugilegus",
+    "Psittacula krameri"
   ],
   "skip": []
 }
