@@ -11,6 +11,7 @@
   "day_ends_hour": 21,
   "morning_from": "04:00",
   "birds_from": "06:30",
+  "visitor_until": "2026-12-26T16:45",
   "timezone": "Europe/London",
   "favourites": [],
   "common": [

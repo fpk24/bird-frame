@@ -243,6 +243,11 @@ def pick(birds: list[dict], now: dt.datetime, settings: dict, visited: str = "")
     """Something just seen if there is one; otherwise a rotation through the
     last few days' birds that gives the same answer for every run in one time
     slot, so the frame isn't redrawn needlessly."""
+    until = settings.get("visitor_until")  # optional: keep the visitor up until this UK time
+    if until and now < dt.datetime.fromisoformat(until).replace(tzinfo=now.tzinfo):
+        guest = visitor(now, settings, visited, force=True)
+        if guest:
+            return guest
     guest = visitor(now, settings, visited)
     if guest:
         return guest
