@@ -220,19 +220,25 @@ def just_seen(birds: list[dict], now: dt.datetime, settings: dict) -> dict | Non
 
 
 def visitor(now: dt.datetime, settings: dict, visited: str, force: bool = False) -> dict | None:
-    """Once a day a special guest takes the frame for a single update: the first
-    run after a random daytime moment (a new moment each day). `visited` is the
-    date of the last visit, carried in frame.txt, so a late or skipped GitHub
-    run can't show him twice or miss him."""
+    """Once a day a special guest takes the frame for `visitor_stay_minutes`,
+    starting with the first run after a random daytime moment (a new moment each
+    day). `visited` is when the last visit began, carried in frame.txt, so a late
+    or skipped run can't show him twice or miss him. The stay is longer than the
+    frame's own 15-minute check, so the frame can't step over him."""
     start, end = settings["day_starts_hour"] * 60, settings["day_ends_hour"] * 60
     minutes = now.hour * 60 + now.minute
     today = f"{now:%Y-%m-%d}"
+    been = visited[:10] == today
+    staying = False
+    if been and len(visited) > 10:  # runs start a little late or early, hence the 5 minutes
+        since = now - dt.datetime.fromisoformat(visited).replace(tzinfo=now.tzinfo)
+        staying = dt.timedelta(0) <= since < dt.timedelta(minutes=settings.get("visitor_stay_minutes", 30) - 5)
     for v in settings.get("visitors", []):
         rng = random.Random(f"{v['plate']}-{today}")
         arrive = start + rng.randrange(0, end - start - 30)
         print(f"{v['name']} visits today at {arrive // 60:02d}:{arrive % 60:02d}"
-              + (" (been already)" if visited == today else ""))
-        if force or (visited != today and arrive <= minutes < end):
+              + (" (here now)" if staying else " (been already)" if been else ""))
+        if force or staying or (not been and arrive <= minutes < end):
             return {"code": v["plate"], "sci": v["sci"], "name": v["name"], "place": v["place"],
                     "when": now, "has_time": False, "when_text": v.get("seen", "Unknown"),
                     "art": v["plate"], "book": v.get("book"), "notable": False, "live": False}
@@ -501,8 +507,8 @@ def main() -> None:
         bird = next(b for b in birds if b["code"] == args.bird)
     else:
         bird = pick(birds, now, settings, visited)
-    if bird.get("when_text") and not args.visitor_now:  # a visitor: remember today's visit
-        visited = f"{now:%Y-%m-%d}"
+    if bird.get("when_text") and not args.visitor_now and visited[:10] != f"{now:%Y-%m-%d}":
+        visited = f"{now:%Y-%m-%dT%H:%M}"  # a visitor: remember when today's visit began
     image = render(bird, now, settings, plates)
     summary = f"{bird['name']} | {bird['place'].replace(chr(10), ', ')} | {bird['when']:%Y-%m-%d %H:%M}"
     ident = write_frame(out, image, summary, visited)
